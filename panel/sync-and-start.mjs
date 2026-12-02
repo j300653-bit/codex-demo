@@ -9,12 +9,33 @@ const managed = process.argv.includes('--managed');
 const checkout = managed ? join(base, 'checkout') : dirname(base);
 const upstream = 'refs/remotes/origin/main';
 
+function gitEnvironment() {
+  const env = { ...process.env };
+  if (process.platform !== 'win32' || env.HTTPS_PROXY || env.HTTP_PROXY || env.ALL_PROXY) return env;
+  const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings';
+  try {
+    const query = name => execFileSync('reg.exe', ['query', key, '/v', name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    if (!/REG_DWORD\s+0x1\b/i.test(query('ProxyEnable'))) return env;
+    const configured = query('ProxyServer').match(/REG_SZ\s+([^\r\n]+)/i)?.[1].trim() || '';
+    const entries = configured.split(';');
+    const selected = entries.find(entry => entry.startsWith('https=')) || entries[0];
+    const address = selected.replace(/^(https?|socks)=/i, '');
+    if (/^(127\.0\.0\.1|localhost):\d{1,5}$/i.test(address)) {
+      env.HTTPS_PROXY = `http://${address}`;
+      env.HTTP_PROXY = env.HTTPS_PROXY;
+    }
+  } catch { /* Git can still use its normal network settings. */ }
+  return env;
+}
+
+const gitEnv = gitEnvironment();
+
 function git(args, cwd = checkout) {
-  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+  return execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 }
 
 function gitInteractive(args, cwd = checkout) {
-  const result = spawnSync('git', args, { cwd, stdio: 'inherit' });
+  const result = spawnSync('git', args, { cwd, env: gitEnv, stdio: 'inherit' });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('Git 同步失败。请检查网络或 GitHub 登录。');
 }

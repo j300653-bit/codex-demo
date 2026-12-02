@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Agent Lab 的任务、Agent 对话和修改记录。">
+  <title>Agent Lab · 工作台</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>Agent Lab<small>个人工作台</small></span></div>
+      <nav aria-label="主导航">
+        <a class="nav active" href="#workspace"><span aria-hidden="true">▦</span>工作台</a>
+        <a class="nav" href="#history"><span aria-hidden="true">◷</span>运行记录</a>
+        <a class="nav" href="#connection"><span aria-hidden="true">⌘</span>Codex 接入</a>
+      </nav>
+      <div class="repository"><small>当前仓库</small><a href="https://github.com/j300653-bit/codex-demo" target="_blank" rel="noreferrer">j300653-bit/codex-demo</a></div>
+    </aside>
+    <main id="workspace">
+      <header class="topbar"><span>Agent Lab <b aria-hidden="true">/</b> 工作台</span><span id="connection-status" class="connection"><i></i>正在检查 Codex</span></header>
+      <div class="content">
+        <section class="welcome" aria-labelledby="headline"><div><p class="eyebrow">任务与审阅</p><h1 id="headline">工作台</h1><p>让 Agent 起草、审阅和修订。每次运行都能回看对话和变更。</p></div><a class="secondary" href="https://github.com/j300653-bit/codex-demo/actions/workflows/agent-lab-preview.yml" target="_blank" rel="noreferrer">打开 GitHub Actions</a></section>
+        <div class="metrics" aria-label="运行概览"><article><small>运行记录</small><strong id="total">1</strong></article><article><small>已完成</small><strong id="succeeded">1</strong></article><article><small>执行方式</small><strong id="runtime" class="text-value">模拟模式</strong></article></div>
+        <div class="columns">
+          <div class="stack">
+            <section class="card" aria-labelledby="new-task"><h2 id="new-task">新建任务</h2><form id="launch"><label for="task">希望 Agent 完成什么？</label><textarea id="task" rows="4" maxlength="1200" required placeholder="例如，起草一份下周的项目行动清单。"></textarea><label for="mode">执行方式</label><select id="mode"><option value="demo">模拟运行</option><option value="codex" disabled>本机 Codex</option></select><p id="mode-help" class="help">模拟运行在浏览器生成示例结果。</p><label id="consent-wrap" class="consent" hidden><input type="checkbox" id="consent"> 我确认将任务提交给 Codex</label><button type="submit" class="primary" id="submit">运行一次</button><p id="launch-message" class="message" role="status"></p></form></section>
+            <section id="history" class="card history" aria-labelledby="history-title"><div class="row"><h2 id="history-title">运行记录</h2><span id="history-count">1 条</span></div><div id="run-list"></div></section>
+          </div>
+          <section class="card detail" aria-labelledby="detail-title"><div class="row detail-heading"><div><p id="detail-kind" class="eyebrow">GitHub 云端预览</p><h2 id="detail-title">本周项目复盘</h2></div><span id="detail-status" class="badge">已完成</span></div><div id="detail-meta" class="metadata"></div><div class="tabs" role="group" aria-label="查看运行内容"><button data-tab="diff" type="button" aria-pressed="true">修改记录</button><button data-tab="dialogue" type="button" aria-pressed="false">Agent 对话</button><button data-tab="result" type="button" aria-pressed="false">最终产物</button></div><div id="detail-body" aria-live="polite"></div></section>
+        </div>
+        <section id="connection" class="card integration"><div><p class="eyebrow">连接</p><h2>Codex 接入</h2><p id="connection-copy">本机版通过 Codex CLI 使用已有登录。GitHub 云端接入使用独立的 Actions Secret。</p></div><a class="secondary" href="https://developers.openai.com/codex/noninteractive" target="_blank" rel="noreferrer">官方接入说明</a></section>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

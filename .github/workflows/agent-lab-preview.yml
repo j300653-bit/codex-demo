@@ -2,12 +2,16 @@ name: Agent Lab Preview
 
 on:
   workflow_dispatch:
+  push:
+    branches: [agent-lab/preview-once]
+    paths: [.github/workflows/agent-lab-preview.yml]
 
 permissions:
   contents: read
 
 jobs:
   preview:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Run Agent Lab cloud preview once [2026-12-02]'
     name: Draft, review, and record revisions
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -23,10 +23,33 @@
 
 诊断中的最小请求“只回复 OK”未获得模型文本；网络重连已主动停止。未完成真实三阶段验收，不能声称 Cloud 真实模型可用，也不能据此判定登录凭据失效。未修改应用代码、超时、TLS 校验或沙箱策略。测试服务均已停止。
 
-## 配置与下一步
+## 首次验证后的配置
 
 - 已保存环境配置草稿：在原有受限网络授权上增加 `chatgpt.com`，并在 `start_skill` 补充只读目录诊断、可写运行目录及复验说明。未新增密钥要求。
-- 草稿保存不代表当前机器网络已更新，也不代表环境已经发布。用户需在环境设置中审阅并保存网络更改；供后续任务复用时还需发布环境。
-- 配置生效后，先以新连接确认 CONNECT 拒绝已解除，再使用可写运行目录启动服务，运行一次 `panel/check-local.mjs`；验证三阶段文本、API/落盘一致和重启读取。认证与任何后续网络错误仍需按实际结果判断。
 - 本轮 GitHub 同步仅提交本文及进度记录；临时诊断、日常历史、可写 Codex 状态和认证符号链接均不提交。
 - GitHub 托管运行器调用真实模型仍是另一项未验证工作；本次未配置 Actions API 密钥，也未发布 Sites。
+
+## 网络授权生效后复验
+
+2026-12-03（Asia/Singapore），基线 `c7b390bc2c69e15a9b2d592b1a52d1e27f982c9e`。
+
+- `chatgpt.com` 的独立 HTTPS 探测返回代理 CONNECT 200。未附带认证的探测收到目标服务 HTTP 401，证明请求已到达服务。
+- 使用独立的可写 CLI 目录和历史目录启动后端。`node panel/check-local.mjs` 提交的任务 `e3980915-7035-430d-8d4f-fece0bff5ae8` 在首稿阶段失败，历史保存了失败状态和 0 条发言。未执行成功记录的重启读取检查。
+- 使用同一目录和 CLI 参数检查失败原因。模型接口拒绝了当前登录，返回 HTTP 401 和 `Could not parse your authentication token`。CLI 随后报告无法刷新令牌并要求重新登录。`codex login status` 仍显示 ChatGPT 登录，但该凭据已实测无法完成模型请求。
+
+在云环境终端创建独立的临时目录，由账号持有人按 CLI 显示的步骤完成设备登录。临时目录中的个人登录随当前实例使用，发布环境时无需保留它。设备登录入口已确认可连通，完整登录流程需账号持有人完成。
+
+```bash
+lab_cli_dir=$(mktemp -d /tmp/agent-lab-codex-login.XXXXXX)
+env "CODEX_HOME=$lab_cli_dir" codex login --device-auth
+env "CODEX_HOME=$lab_cli_dir" codex login status
+```
+
+成功登录后，在同一终端使用该目录启动面板。
+
+```bash
+cd /workspace/codex-demo
+env "CODEX_HOME=$lab_cli_dir" node panel/server.mjs
+```
+
+从另一终端在仓库根目录运行 `node panel/check-local.mjs`。验收条件为三个真实模型阶段均返回文本、API 与历史 JSON 一致、重启后能够读取同一记录。

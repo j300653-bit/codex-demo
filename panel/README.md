@@ -1,5 +1,7 @@
 # Agent Lab 工作台
 
+[查看开发进度与验证记录](../PROGRESS.md) · [查看代码修改记录](https://github.com/j300653-bit/codex-demo/commits/main/)
+
 云端面板内置已验证的 GitHub 运行及其修改记录，并支持在浏览器生成模拟运行。浏览器模拟记录保存在当前浏览器。
 
 ## 多台电脑同步源码
@@ -17,6 +19,18 @@ Windows 克隆版使用 `panel\start-synced.cmd`。要同步并退出，可在�
 在 Windows 上把 ZIP 解压到 D 盘后，双击 `start-local.cmd`。也可以在目录内执行 `node server.mjs`，再打开 `http://127.0.0.1:4317`。需要 Node.js 22 或以上以及官方 Codex CLI。可以在外部终端用 `codex login status` 核对登录。
 
 在面板选择「本机 Codex」，输入任务，勾选发送确认并运行。后端以只读模式启动官方 `codex exec`，分别产生首稿、审阅意见和修订稿。面板只监听本机地址，CLI 自行处理登录，结果保存于解压目录的 `.agent-lab-history`。在公开应用中托管此 Node 服务之前，需要另行设计身份和访问控制。
+
+## 重复验证
+
+先启动本机服务，再在仓库根目录运行：
+
+```powershell
+node panel/check-local.mjs
+```
+
+该命令会实际提交一个测试任务，调用三次已登录的 Codex，并消耗相应额度。检查包括：拒绝未确认的任务、依次完成三个角色、每阶段返回文本、API 结果与历史文件一致。成功时输出包含 `status: "success"`、`turns: 3`、`persisted: true` 的 JSON。运行前应确保没有其他任务正在执行。使用自定义端口或历史目录时，为检查命令设置与服务相同的 `AGENT_LAB_PORT` 和 `AGENT_LAB_HISTORY_DIR`。
+
+GitHub 的 [Agent Lab Checks](https://github.com/j300653-bit/codex-demo/actions/workflows/agent-lab-check.yml) 在推送 `main` 或提交 PR 时自动运行。它使用模拟 CLI 检查实际后端、角色上下文传递、密钥环境变量隔离、历史保存和重启后读取，不调用真实模型，也不需要配置密钥。真实模型验证结果另记在 [开发进度](../PROGRESS.md)。
 
 ## GitHub 云端
 

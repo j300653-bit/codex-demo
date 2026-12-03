@@ -1,0 +1,59 @@
+name: Agent Lab Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Check JavaScript syntax
+        run: |
+          node --check panel/server.mjs
+          node --check panel/sync-and-start.mjs
+          node --check panel/dist/app.js
+          node --check panel/check-local.mjs
+          node --check panel/test/fixtures/codex.mjs
+      - name: Check API, role handoff, and saved history with a simulated CLI
+        env:
+          AGENT_LAB_PORT: '4318'
+          AGENT_LAB_HISTORY_DIR: ${{ runner.temp }}/agent-lab-history
+          OPENAI_API_KEY: test-value-must-not-reach-cli
+          CODEX_API_KEY: test-value-must-not-reach-cli
+          CODEX_ACCESS_TOKEN: test-value-must-not-reach-cli
+        run: |
+          mkdir -p "$RUNNER_TEMP/agent-lab-bin"
+          cp panel/test/fixtures/codex.mjs "$RUNNER_TEMP/agent-lab-bin/codex"
+          chmod +x "$RUNNER_TEMP/agent-lab-bin/codex"
+          export PATH="$RUNNER_TEMP/agent-lab-bin:$PATH"
+          node panel/server.mjs > "$RUNNER_TEMP/agent-lab-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"; cat "$RUNNER_TEMP/agent-lab-server.log"' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4318/api/status > /dev/null; then break; fi
+            sleep 0.2
+          done
+          node panel/check-local.mjs
+          kill "$server_pid"
+          wait "$server_pid" || true
+          node panel/server.mjs >> "$RUNNER_TEMP/agent-lab-server.log" 2>&1 &
+          server_pid=$!
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4318/api/runs > /dev/null; then break; fi
+            sleep 0.2
+          done
+          node --input-type=module -e "import assert from 'node:assert/strict'; const runs = await (await fetch('http://127.0.0.1:4318/api/runs')).json(); assert.equal(runs.length, 1); assert.equal(runs[0].status, 'success'); assert.equal(runs[0].turns.length, 3);"

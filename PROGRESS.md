@@ -1,0 +1,32 @@
+# Agent Lab 开发进度
+
+更新时间：2026-12-03（Asia/Singapore）。
+
+代码、开发进度和验证记录保存在本仓库。换一台电脑可直接浏览此页、[提交历史](https://github.com/j300653-bit/codex-demo/commits/main/) 和 [Actions](https://github.com/j300653-bit/codex-demo/actions)。本机登录凭据及日常运行历史仍保存在各自电脑；已发布 Sites 页面需另行发布才会更新。
+
+## 当前状态
+
+| 项目 | 状态 | 证据或边界 |
+| --- | --- | --- |
+| Windows 启动前同步 main | 已有实现 | `panel/sync-and-start.mjs`；本轮基线 `ac38b7f99f8734bf3f586712cab140299430ad9c` |
+| GitHub 模拟起草、审阅、修订 | 已有成功记录 | [此前运行](https://github.com/j300653-bit/codex-demo/actions/runs/46896232070)；本轮未重新运行旧预览工作流 |
+| 本机真实模型最小请求 | 已通过 | Windows，Codex CLI `0.171.0-alpha.13.2`，ChatGPT 登录；请求“只回复 OK”返回 `OK` |
+| 本机真实三阶段联调 | 已通过 | 2026-12-03 09:22 提交；首稿、审阅、修订均返回文本，最终为 `success`，历史 JSON 与 API 结果一致；[测试样本](panel/verification/2026-12-03-real-run.json) |
+| 可重复执行的联调检查 | 已通过 | `node panel/check-local.mjs`；运行 `fffddd42-461e-4307-bff9-d7bf2f118b75` 返回 `success`、3 阶段、历史已保存 |
+| GitHub 自动接口检查 | 待首次运行 | 新增 Agent Lab Checks；使用模拟 CLI，不能据此宣称真实模型通过 |
+| 页面交互与视觉检查 | 未完成 | 当前浏览器工具无法启动 Edge，本轮未确认页面交互 |
+| GitHub 托管运行器调用真实模型 | 未验证 | 本机登录不会自动同步到 Actions；真实云端调用仍需独立项目 API 密钥与用量设置 |
+
+## 2026-12-03 修改记录
+
+- 读取当前 `main` 和 `panel/README.md`，从现有服务继续联调。
+- 最小请求及完整三阶段真实调用均成功；本次没有复现此前连接超时，因此未修改超时设置或宣称已修复其根因。
+- 增加 `panel/check-local.mjs`，将本次联调的成功条件转为可重复检查。
+- 增加 GitHub Actions 自动接口检查；保留原有手动模拟预览工作流。
+- 根 README 和面板说明增加进度、提交历史与检查入口，并提交一份专用测试任务的结果样本。
+
+## 下一步
+
+1. 完成 GitHub Actions 首次运行，更新此页结果。
+2. 在可用浏览器中验证任务提交、三阶段展示、修改对比和刷新后读取历史。
+3. 若继续接入 Actions 真实模型，先确认项目密钥及用量范围，再实现和验证；目前不能把本机成功等同于云端成功。

@@ -73,25 +73,24 @@ Add-Button '添加选中窗口' {
     $box.Controls.Add($view)
     $box.Controls.Add($release)
     $grid.Controls.Add($box)
-    $dock = $null
-    try { $dock = [AgentWindows+Dock]::new($entry,$view.Handle) }
+    $failure = $null
+    try { $dock = [AgentWindows]::TryDock($entry,$view.Handle,[ref]$failure) }
     catch {
-        $reason = $_.Exception.GetBaseException()
-        if (!$entry.Alive -or $reason -isnot [System.ComponentModel.Win32Exception]) {
-            $grid.Controls.Remove($box)
-            $box.Dispose()
-            if ($Unattended) { throw }
-            [void][Windows.Forms.MessageBox]::Show($reason.Message)
-            Refresh-Picker
-            return
-        }
+        $grid.Controls.Remove($box)
+        $box.Dispose()
+        if ($Unattended) { throw }
+        [void][Windows.Forms.MessageBox]::Show($_.Exception.GetBaseException().Message)
+        Refresh-Picker
+        return
+    }
+    if (!$dock) {
         $switchWindow = New-Object Windows.Forms.Button
         $switchWindow.Text = '切换到独立窗口'
         $switchWindow.Dock = 'Top'
         $switchWindow.Tag = $entry
         $switchWindow.Add_Click({ param($sender,$eventArgs) $sender.Tag.Activate() })
         $notice = New-Object Windows.Forms.Label
-        $notice.Text = 'Windows 拒绝嵌入，已保留为独立窗口。' + [Environment]::NewLine + $reason.Message
+        $notice.Text = 'Windows 拒绝嵌入，已保留为独立窗口。' + [Environment]::NewLine + $failure
         $notice.Dock = 'Fill'
         $view.Controls.Add($notice)
         $view.Controls.Add($switchWindow)

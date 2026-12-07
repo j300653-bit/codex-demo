@@ -56,6 +56,15 @@ public static class AgentWindows {
         }, IntPtr.Zero);
         return entries.ToArray();
     }
+    public static Dock TryDock(Entry entry, IntPtr host, out string failure) {
+        failure = null;
+        try {
+            return new Dock(entry, host);
+        } catch (System.ComponentModel.Win32Exception error) {
+            failure = error.Message;
+            return null;
+        }
+    }
     public sealed class Dock {
         Entry app;
         Rect rect;

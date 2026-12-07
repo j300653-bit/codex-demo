@@ -27,8 +27,9 @@ try {
         if ($topLevel) { throw 'Embedded window remained top-level' }
         Write-Host 'Fixture embedded'
     } else {
-        if (!$topLevel -or $picker.Items.Handle -contains $entry.Handle) { throw 'Independent window was not managed correctly' }
-        Write-Host 'Windows rejected embedding. Independent window registered and preserved.'
+        if (!$topLevel) { throw 'Independent window disappeared from the desktop' }
+        if ($picker.Items.Handle -contains $entry.Handle) { throw 'Managed window was still offered for a duplicate add' }
+        Write-Host 'Independent window registered and preserved.'
     }
     $form.Width = 950
     [Windows.Forms.Application]::DoEvents()

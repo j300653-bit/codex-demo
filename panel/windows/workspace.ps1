@@ -30,8 +30,9 @@ $grid.Dock = 'Fill'
 $items = New-Object System.Collections.ArrayList
 function Refresh-Picker {
     $picker.Items.Clear()
+    $managedHandles = @($items | ForEach-Object { $_.Entry.Handle })
     foreach ($entry in [AgentWindows]::List()) {
-        if ($items.Entry.Handle -notcontains $entry.Handle) { [void]$picker.Items.Add($entry) }
+        if ($managedHandles -notcontains $entry.Handle) { [void]$picker.Items.Add($entry) }
     }
     if ($picker.Items.Count) { $picker.SelectedIndex = 0 }
 }
@@ -90,7 +91,7 @@ Add-Button '添加选中窗口' {
         $switchWindow.Tag = $entry
         $switchWindow.Add_Click({ param($sender,$eventArgs) $sender.Tag.Activate() })
         $notice = New-Object Windows.Forms.Label
-        $notice.Text = 'Windows 拒绝嵌入，已保留为独立窗口。' + [Environment]::NewLine + $failure
+        $notice.Text = '已保留为独立窗口。' + [Environment]::NewLine + $failure
         $notice.Dock = 'Fill'
         $view.Controls.Add($notice)
         $view.Controls.Add($switchWindow)

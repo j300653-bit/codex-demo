@@ -16,6 +16,8 @@ public static class AgentWindows {
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32")] static extern IntPtr GetDesktopWindow();
+    [DllImport("user32")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
+    [DllImport("user32")] static extern bool AreDpiAwarenessContextsEqual(IntPtr first, IntPtr second);
     [DllImport("user32", SetLastError=true)] static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32", EntryPoint="GetWindowLongW")] static extern int GetStyle(IntPtr window, int index);
     [DllImport("user32", EntryPoint="SetWindowLongW", SetLastError=true)] static extern int SetStyle(IntPtr window, int index, int style);
@@ -58,6 +60,12 @@ public static class AgentWindows {
     }
     public static Dock TryDock(Entry entry, IntPtr host, out string failure) {
         failure = null;
+        IntPtr sourceDpi = GetWindowDpiAwarenessContext(entry.Handle);
+        IntPtr hostDpi = GetWindowDpiAwarenessContext(host);
+        if (!AreDpiAwarenessContextsEqual(sourceDpi, hostDpi)) {
+            failure = "The app and workspace use different Windows DPI modes.";
+            return null;
+        }
         try {
             return new Dock(entry, host);
         } catch (System.ComponentModel.Win32Exception error) {

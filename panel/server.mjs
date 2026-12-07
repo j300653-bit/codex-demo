@@ -5,6 +5,8 @@ import { access, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/pro
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { chat } from './chat.mjs';
+
 const root = fileURLToPath(new URL('.', import.meta.url));
 const history = resolve(process.env.AGENT_LAB_HISTORY_DIR || join(root, '.agent-lab-history'));
 const host = '127.0.0.1';
@@ -12,7 +14,7 @@ const port = Number(process.env.AGENT_LAB_PORT || 4317);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('AGENT_LAB_PORT 无效。');
 const origin = `http://${host}:${port}`;
 const staticFiles = new Map([
-  ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
+  ['/', ['index.html', 'text/html']], ['/agents.js', ['agents.js', 'text/javascript']], ['/app.js', ['app.js', 'text/javascript']], ['/style.css', ['style.css', 'text/css']],
 ]);
 const env = { ...process.env };
 // Use only the login maintained by the CLI. Do not pass inherited OpenAI API keys.
@@ -48,6 +50,7 @@ async function codexReady() {
   try { await callCodex(['login', 'status']); return true; } catch { return false; }
 }
 
+let desktopWorkspace;
 let active;
 let unsavedRun;
 async function processRun(activeRun, task) {
@@ -103,20 +106,38 @@ async function handle(request, response) {
     response.end(await readFile(join(root, 'dist', file)));
     return;
   }
+  if (request.method === 'GET' && path === '/api/desktop') return json(response, 200, { available: process.platform === 'win32' });
   if (request.method === 'GET' && path === '/api/status') return json(response, 200, { codex: await codexReady() });
   if (request.method === 'GET' && path === '/api/runs') return json(response, 200, await listRuns());
-  if (request.method !== 'POST' || path !== '/api/runs') return json(response, 404, { error: '路由不存在。' });
+  if (request.method !== 'POST' || !['/api/runs', '/api/chat', '/api/desktop'].includes(path)) return json(response, 404, { error: '路由不存在。' });
   if (request.headers.origin !== origin || request.headers['content-type'] !== 'application/json') {
     return json(response, 403, { error: '请求来源不受信任。' });
+  }
+  if (path === '/api/desktop') {
+    if (process.platform !== 'win32') return json(response, 400, { error: '桌面窗口管理需要 Windows。' });
+    if (!desktopWorkspace) {
+      const child = execFile('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'RemoteSigned', '-File',
+        join(root, 'windows', 'workspace.ps1')], { windowsHide: true }, () => { desktopWorkspace = undefined; });
+      desktopWorkspace = child;
+      await new Promise((resolve, reject) => {
+        child.once('spawn', resolve);
+        child.once('error', reject);
+      });
+    }
+    return json(response, 202, { started: true });
   }
   let body = '';
   request.setEncoding('utf8');
   for await (const chunk of request) {
     body += chunk;
-    if (Buffer.byteLength(body) > 18000) return json(response, 413, { error: '请求太长。' });
+    if (Buffer.byteLength(body) > (path === '/api/chat' ? 512 * 1024 : 18000)) return json(response, 413, { error: '请求太长。' });
   }
   let input;
   try { input = JSON.parse(body); } catch { return json(response, 400, { error: '请求格式错误。' }); }
+  if (path === '/api/chat') {
+    const [status, result] = await chat(input);
+    return json(response, status, result);
+  }
   const task = typeof input?.task === 'string' ? input.task.trim() : '';
   if (!task || task.length > 1200 || input.confirmed !== true) return json(response, 400, { error: '请填写任务并确认提交给 Codex。' });
   if (!await codexReady()) return json(response, 409, { error: '请先使用官方 CLI 登录 Codex。' });

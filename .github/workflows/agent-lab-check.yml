@@ -23,6 +23,8 @@ jobs:
           package-manager-cache: false
       - name: Check JavaScript syntax
         run: |
+          node --check panel/dist/agents.js
+          node panel/test/api-workspace.mjs
           node --check panel/server.mjs
           node --check panel/sync-and-start.mjs
           node --check panel/dist/app.js
@@ -57,3 +59,12 @@ jobs:
             sleep 0.2
           done
           node --input-type=module -e "import assert from 'node:assert/strict'; const runs = await (await fetch('http://127.0.0.1:4318/api/runs')).json(); assert.equal(runs.length, 1); assert.equal(runs[0].status, 'success'); assert.equal(runs[0].turns.length, 3);"
+
+  desktop-windows:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Dock and restore a separate application window
+        shell: powershell
+        run: powershell -NoProfile -STA -File panel/test/desktop-windows.ps1

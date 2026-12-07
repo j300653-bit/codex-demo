@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class AgentWindows {
+    public delegate bool Visitor(IntPtr window, IntPtr context);
+    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32")] static extern bool EnumWindows(Visitor callback, IntPtr context);
+    [DllImport("user32", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int count);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32")] public static extern bool IsWindow(IntPtr window);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32")] static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32")] static extern IntPtr GetShellWindow();
+    [DllImport("user32", SetLastError=true)] static extern IntPtr SetParent(IntPtr child, IntPtr parent);
+    [DllImport("user32", EntryPoint="GetWindowLongW")] static extern int GetStyle(IntPtr window, int index);
+    [DllImport("user32", EntryPoint="SetWindowLongW", SetLastError=true)] static extern int SetStyle(IntPtr window, int index, int style);
+    [DllImport("kernel32")] static extern void SetLastError(uint error);
+    [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32")] static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32")] static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
+    [DllImport("user32")] public static extern bool SetForegroundWindow(IntPtr window);
+    public sealed class Entry {
+        public IntPtr Handle;
+        public uint ProcessId;
+        public string Title;
+        public override string ToString() { return Title; }
+    }
+    public static Entry[] List() {
+        var entries = new List<Entry>();
+        EnumWindows(delegate(IntPtr h, IntPtr unused) {
+            uint pid;
+            GetWindowThreadProcessId(h, out pid);
+            if (pid == Process.GetCurrentProcess().Id || !IsWindowVisible(h) || h == GetShellWindow() || GetWindow(h,4) != IntPtr.Zero) return true;
+            var title = new StringBuilder(512);
+            if (GetWindowText(h,title,title.Capacity) > 0)
+                entries.Add(new Entry { Handle=h, ProcessId=pid, Title=title.ToString() });
+            return true;
+        }, IntPtr.Zero);
+        return entries.ToArray();
+    }
+    public sealed class Dock {
+        Entry app;
+        Rect rect;
+        int style;
+        bool zoomed;
+        public bool Alive { get { uint pid; GetWindowThreadProcessId(app.Handle, out pid); return IsWindow(app.Handle) && pid == app.ProcessId; } }
+        public Dock(Entry entry, IntPtr host) {
+            app=entry;
+            if (!Alive) throw new InvalidOperationException("Window closed");
+            zoomed=IsZoomed(app.Handle);
+            ShowWindow(app.Handle,9);
+            style=GetStyle(app.Handle,-16);
+            GetWindowRect(app.Handle,out rect);
+            try {
+                ChangeStyle((style & ~unchecked((int)0x80C40000)) | 0x40000000);
+                Parent(host);
+            } catch {
+                SetStyle(app.Handle,-16,style);
+                RestoreBounds();
+                throw;
+            }
+        }
+        void ChangeStyle(int value) {
+            SetLastError(0);
+            if (SetStyle(app.Handle,-16,value)==0 && Marshal.GetLastWin32Error()!=0)
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+        void Parent(IntPtr host) {
+            SetLastError(0);
+            if (SetParent(app.Handle,host)==IntPtr.Zero && Marshal.GetLastWin32Error()!=0)
+                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        }
+        public void Fit(int w,int h) {
+            if (Alive) SetWindowPos(app.Handle,IntPtr.Zero,0,0,w,h,0x34);
+        }
+        void RestoreBounds() {
+            SetWindowPos(app.Handle,IntPtr.Zero,rect.Left,rect.Top,rect.Right-rect.Left,rect.Bottom-rect.Top,0x34);
+            if (zoomed) ShowWindow(app.Handle,3);
+        }
+        public void Release() {
+            if (!Alive) return;
+            Parent(IntPtr.Zero);
+            ChangeStyle(style);
+            RestoreBounds();
+        }
+    }
+}

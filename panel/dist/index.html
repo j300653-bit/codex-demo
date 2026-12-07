@@ -6,6 +6,7 @@
   <meta name="description" content="Agent Lab 的任务、Agent 对话和修改记录。">
   <title>Agent Lab · 工作台</title>
   <link rel="stylesheet" href="./style.css">
+  <script src="./agents.js" defer></script>
   <script src="./app.js" defer></script>
 </head>
 <body>
@@ -22,7 +23,32 @@
     <main id="workspace">
       <header class="topbar"><span>Agent Lab <b aria-hidden="true">/</b> 工作台</span><span id="connection-status" class="connection"><i></i>正在检查 Codex</span></header>
       <div class="content">
-        <section class="welcome" aria-labelledby="headline"><div><p class="eyebrow">任务与审阅</p><h1 id="headline">工作台</h1><p>让 Agent 起草、审阅和修订。每次运行都能回看对话和变更。</p></div><a class="secondary" href="https://github.com/j300653-bit/codex-demo/actions/workflows/agent-lab-preview.yml" target="_blank" rel="noreferrer">打开 GitHub Actions</a></section>
+        <section class="welcome" aria-labelledby="headline"><div><p class="eyebrow">任务与审阅</p><h1 id="headline">工作台</h1><p>并排管理 Agent 对话，分配任务并查看汇总结果。</p></div><a class="secondary" href="https://github.com/j300653-bit/codex-demo/actions/workflows/agent-lab-preview.yml" target="_blank" rel="noreferrer">打开 GitHub Actions</a></section>
+        <section id="agents" class="card agent-workspace">
+          <div class="row"><h2>Agent 调度台</h2><div><button class="secondary" id="open-desktop" hidden type="button">管理桌面窗口</button> <button class="secondary" id="add-agent" type="button">添加 Agent</button></div></div>
+          <output id="desktop-status" role="status"></output>
+          <p class="help" id="api-help">每个窗口可连接一个兼容 Chat Completions 的 API。密钥和对话只保留到本页关闭或刷新。</p>
+          <form id="dispatch"><label for="assignment">统一任务</label><textarea id="assignment" required placeholder="给勾选的 Agent 布置任务"></textarea>
+          <label for="strategy">调度方式</label><select id="strategy"><option value="auto">自动 · 首个选中的 Agent 拆任务、分配并汇总</option><option value="parallel">并行 · 各自回答</option><option value="relay">接力 · 按窗口顺序传递上一份回复</option></select>
+          <button class="primary">运行选中的 Agent</button><output role="status"></output></form>
+          <pre id="dispatch-result" aria-live="polite" class="result"></pre>
+          <div id="agent-panes"></div>
+        </section>
+        <template id="agent-pane"><article class="card agent-pane">
+          <div class="row"><label><input type="checkbox" data-select checked> 参与调度</label><button type="button" class="secondary" data-remove>移除</button></div>
+          <h3></h3><details open><summary>连接与角色设置</summary><fieldset>
+            <label>Agent 名称<input name="name" maxlength="80" required></label>
+            <label>接入方式<select name="adapter"><option value="api">模型 API</option><option value="desktop">桌面 Agent · 手动传递消息</option></select></label>
+            <label>API 端点（完整 URL）<input name="endpoint" type="url" value="https://api.openai.com/v1/chat/completions" required></label>
+            <label>模型 ID<input name="model" placeholder="填写服务商提供的模型 ID" required></label>
+            <label>API Key<input name="key" type="password" autocomplete="off" placeholder="本地免密服务可留空"></label>
+            <label>角色指令<textarea name="role" rows="2" placeholder="例如：审阅首稿，指出事实错误"></textarea></label>
+          </fieldset></details>
+          <div class="transcript" role="log"></div>
+          <section data-handoff hidden><p data-job></p><button type="button" data-copy>复制子任务</button><label>桌面 Agent 的实际回复<textarea data-answer></textarea></label><button type="button" data-return>提交回复</button> <button type="button" data-skip>跳过</button></section>
+          <form><label>单独发消息<textarea required rows="2"></textarea></label><button class="secondary">发送</button></form>
+          <output role="status"></output>
+        </article></template>
         <div class="metrics" aria-label="运行概览"><article><small>运行记录</small><strong id="total">1</strong></article><article><small>已完成</small><strong id="succeeded">1</strong></article><article><small>执行方式</small><strong id="runtime" class="text-value">模拟模式</strong></article></div>
         <div class="columns">
           <div class="stack">

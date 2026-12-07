@@ -7,6 +7,8 @@ if ($Unattended) {
     [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)
 }
 [Windows.Forms.Application]::EnableVisualStyles()
+# Mixed hosting must be active when the first native handle is created.
+$previousHosting = [AgentWindows]::EnableMixedDpiHosting()
 $form = New-Object Windows.Forms.Form
 $form.Text = 'Agent Lab | Windows 窗口工作台'
 $form.Width = 1200
@@ -71,11 +73,15 @@ Add-Button '添加选中窗口' {
     $box.Controls.Add($view)
     $box.Controls.Add($release)
     try {
+        $previousHosting = [AgentWindows]::EnableMixedDpiHosting()
         $previousDpi = [AgentWindows]::UseWindowDpi($entry.Handle)
         try {
             $grid.Controls.Add($box)
             $hostHandle = $view.Handle
-        } finally { [AgentWindows]::RestoreThreadDpi($previousDpi) }
+        } finally {
+            [AgentWindows]::RestoreThreadDpi($previousDpi)
+            [AgentWindows]::RestoreDpiHosting($previousHosting)
+        }
         $dock = [AgentWindows+Dock]::new($entry,$hostHandle)
     }
     catch {
@@ -99,6 +105,8 @@ Add-Button '添加选中窗口' {
 Add-Button '切换到窗口' { if ($picker.SelectedItem) { [void][AgentWindows]::SetForegroundWindow($picker.SelectedItem.Handle) } }
 $form.Controls.Add($grid)
 $form.Controls.Add($bar)
+[void]$form.Handle
+[AgentWindows]::RestoreDpiHosting($previousHosting)
 $form.Add_Shown({ Refresh-Picker })
 $form.Add_FormClosing({
     param($sender,$eventArgs)

@@ -16,6 +16,7 @@ public static class AgentWindows {
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32")] static extern IntPtr GetDesktopWindow();
+    [DllImport("user32")] static extern int SetThreadDpiHostingBehavior(int behavior);
     [DllImport("user32")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
     [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
     [DllImport("user32")] static extern bool AreDpiAwarenessContextsEqual(IntPtr first, IntPtr second);
@@ -46,6 +47,12 @@ public static class AgentWindows {
             return true;
         }, IntPtr.Zero);
         return entries.ToArray();
+    }
+    public static int EnableMixedDpiHosting() {
+        return SetThreadDpiHostingBehavior(1);
+    }
+    public static void RestoreDpiHosting(int previous) {
+        if (previous >= 0) SetThreadDpiHostingBehavior(previous);
     }
     public static IntPtr UseWindowDpi(IntPtr window) {
         IntPtr context = GetWindowDpiAwarenessContext(window);

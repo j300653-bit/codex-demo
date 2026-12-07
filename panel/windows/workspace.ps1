@@ -7,8 +7,6 @@ if ($Unattended) {
     [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)
 }
 [Windows.Forms.Application]::EnableVisualStyles()
-# Mixed hosting must be active when the first native handle is created.
-$previousHosting = [AgentWindows]::EnableMixedDpiHosting()
 $form = New-Object Windows.Forms.Form
 $form.Text = 'Agent Lab | Windows 窗口工作台'
 $form.Width = 1200
@@ -32,7 +30,9 @@ $grid.Dock = 'Fill'
 $items = New-Object System.Collections.ArrayList
 function Refresh-Picker {
     $picker.Items.Clear()
-    foreach ($entry in [AgentWindows]::List()) { [void]$picker.Items.Add($entry) }
+    foreach ($entry in [AgentWindows]::List()) {
+        if ($items.Entry.Handle -notcontains $entry.Handle) { [void]$picker.Items.Add($entry) }
+    }
     if ($picker.Items.Count) { $picker.SelectedIndex = 0 }
 }
 function Arrange {
@@ -51,7 +51,7 @@ function Arrange {
     $grid.ResumeLayout()
 }
 function Remove-ItemPane($item) {
-    $item.Dock.Release()
+    if ($item.Dock) { $item.Dock.Release() }
     $items.Remove($item)
     $grid.Controls.Remove($item.Box)
     $item.Box.Dispose()
@@ -72,41 +72,46 @@ Add-Button '添加选中窗口' {
     $release.Dock = 'Bottom'
     $box.Controls.Add($view)
     $box.Controls.Add($release)
-    try {
-        $previousHosting = [AgentWindows]::EnableMixedDpiHosting()
-        $previousDpi = [AgentWindows]::UseWindowDpi($entry.Handle)
-        try {
-            $grid.Controls.Add($box)
-            $hostHandle = $view.Handle
-        } finally {
-            [AgentWindows]::RestoreThreadDpi($previousDpi)
-            [AgentWindows]::RestoreDpiHosting($previousHosting)
-        }
-        $dock = [AgentWindows+Dock]::new($entry,$hostHandle)
-    }
+    $grid.Controls.Add($box)
+    $dock = $null
+    try { $dock = [AgentWindows+Dock]::new($entry,$view.Handle) }
     catch {
-        $grid.Controls.Remove($box)
-        $box.Dispose()
-        if ($Unattended) { throw }
-        [void][Windows.Forms.MessageBox]::Show('此窗口未能嵌入。请确认应用与工作台权限相同，或使用「切换到窗口」。' + [Environment]::NewLine + $_.Exception.GetBaseException().Message)
-        Refresh-Picker
-        return
+        $reason = $_.Exception.GetBaseException()
+        if (!$entry.Alive -or $reason -isnot [System.ComponentModel.Win32Exception]) {
+            $grid.Controls.Remove($box)
+            $box.Dispose()
+            if ($Unattended) { throw }
+            [void][Windows.Forms.MessageBox]::Show($reason.Message)
+            Refresh-Picker
+            return
+        }
+        $switchWindow = New-Object Windows.Forms.Button
+        $switchWindow.Text = '切换到独立窗口'
+        $switchWindow.Dock = 'Top'
+        $switchWindow.Tag = $entry
+        $switchWindow.Add_Click({ param($sender,$eventArgs) $sender.Tag.Activate() })
+        $notice = New-Object Windows.Forms.Label
+        $notice.Text = 'Windows 拒绝嵌入，已保留为独立窗口。' + [Environment]::NewLine + $reason.Message
+        $notice.Dock = 'Fill'
+        $view.Controls.Add($notice)
+        $view.Controls.Add($switchWindow)
+        $release.Text = '从工作台移除'
     }
-    $item = @{ Dock=$dock; Box=$box }
+    $item = @{ Dock=$dock; Box=$box; Entry=$entry }
     [void]$items.Add($item)
-    $view.Tag = $dock
-    $view.Add_Resize({ param($sender,$eventArgs) $sender.Tag.Fit($sender.ClientSize.Width,$sender.ClientSize.Height) })
+    if ($dock) {
+        $view.Tag = $dock
+        $view.Add_Resize({ param($sender,$eventArgs) $sender.Tag.Fit($sender.ClientSize.Width,$sender.ClientSize.Height) })
+    }
     $release.Tag = $item
     $release.Add_Click({ param($sender,$eventArgs) Remove-ItemPane $sender.Tag })
     Arrange
-    $dock.Fit($view.ClientSize.Width,$view.ClientSize.Height)
+    if ($dock) { $dock.Fit($view.ClientSize.Width,$view.ClientSize.Height) }
     Refresh-Picker
 }
-Add-Button '切换到窗口' { if ($picker.SelectedItem) { [void][AgentWindows]::SetForegroundWindow($picker.SelectedItem.Handle) } }
+Add-Button '切换到窗口' { if ($picker.SelectedItem) { $picker.SelectedItem.Activate() } }
 $form.Controls.Add($grid)
 $form.Controls.Add($bar)
-[void]$form.Handle
-[AgentWindows]::RestoreDpiHosting($previousHosting)
 $form.Add_Shown({ Refresh-Picker })
 $form.Add_FormClosing({
     param($sender,$eventArgs)

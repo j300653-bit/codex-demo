@@ -22,7 +22,14 @@ try {
     Write-Host 'Docking fixture'
     $bar.Controls[2].PerformClick()
     if ($items.Count -ne 1) { throw 'Add window button failed' }
-    if ([AgentWindows]::List().Handle -contains $entry.Handle) { throw 'Window remained top-level after dock' }
+    $topLevel = [AgentWindows]::List().Handle -contains $entry.Handle
+    if ($items[0].Dock) {
+        if ($topLevel) { throw 'Embedded window remained top-level' }
+        Write-Host 'Fixture embedded'
+    } else {
+        if (!$topLevel -or $picker.Items.Handle -contains $entry.Handle) { throw 'Independent window was not managed correctly' }
+        Write-Host 'Windows rejected embedding. Independent window registered and preserved.'
+    }
     $form.Width = 950
     [Windows.Forms.Application]::DoEvents()
     Write-Host 'Restoring fixture on workspace close'

@@ -16,15 +16,12 @@ public static class AgentWindows {
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32")] static extern IntPtr GetDesktopWindow();
-    [DllImport("user32")] static extern int SetThreadDpiHostingBehavior(int behavior);
-    [DllImport("user32")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
-    [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-    [DllImport("user32")] static extern bool AreDpiAwarenessContextsEqual(IntPtr first, IntPtr second);
     [DllImport("user32", SetLastError=true)] static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32", EntryPoint="GetWindowLongW")] static extern int GetStyle(IntPtr window, int index);
     [DllImport("user32", EntryPoint="SetWindowLongW", SetLastError=true)] static extern int SetStyle(IntPtr window, int index, int style);
     [DllImport("kernel32")] static extern void SetLastError(uint error);
     [DllImport("user32")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32")] static extern bool IsIconic(IntPtr window);
     [DllImport("user32")] static extern bool IsZoomed(IntPtr window);
     [DllImport("user32")] static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int w, int h, uint flags);
@@ -33,6 +30,17 @@ public static class AgentWindows {
         public IntPtr Handle;
         public uint ProcessId;
         public string Title;
+        public bool Alive {
+            get {
+                uint pid;
+                return IsWindow(Handle) && GetWindowThreadProcessId(Handle, out pid) != 0 && pid == ProcessId;
+            }
+        }
+        public void Activate() {
+            if (!Alive) return;
+            if (IsIconic(Handle)) ShowWindow(Handle,9);
+            SetForegroundWindow(Handle);
+        }
         public override string ToString() { return Title; }
     }
     public static Entry[] List() {
@@ -48,25 +56,12 @@ public static class AgentWindows {
         }, IntPtr.Zero);
         return entries.ToArray();
     }
-    public static int EnableMixedDpiHosting() {
-        return SetThreadDpiHostingBehavior(1);
-    }
-    public static void RestoreDpiHosting(int previous) {
-        if (previous >= 0) SetThreadDpiHostingBehavior(previous);
-    }
-    public static IntPtr UseWindowDpi(IntPtr window) {
-        IntPtr context = GetWindowDpiAwarenessContext(window);
-        return context == IntPtr.Zero ? IntPtr.Zero : SetThreadDpiAwarenessContext(context);
-    }
-    public static void RestoreThreadDpi(IntPtr previous) {
-        if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
-    }
     public sealed class Dock {
         Entry app;
         Rect rect;
         int style;
         bool zoomed;
-        public bool Alive { get { uint pid; GetWindowThreadProcessId(app.Handle, out pid); return IsWindow(app.Handle) && pid == app.ProcessId; } }
+        public bool Alive { get { return app.Alive; } }
         public Dock(Entry entry, IntPtr host) {
             app=entry;
             if (!Alive) throw new InvalidOperationException("Window closed");
@@ -100,15 +95,11 @@ public static class AgentWindows {
             bool changed = host == IntPtr.Zero
                 ? actual == IntPtr.Zero || actual == GetDesktopWindow()
                 : actual == host;
-            if (!changed) {
-                bool sameDpi = host == IntPtr.Zero || AreDpiAwarenessContextsEqual(
-                    GetWindowDpiAwarenessContext(app.Handle), GetWindowDpiAwarenessContext(host));
-                throw WindowError("SetParent (matching DPI: " + sameDpi + ")", error);
-            }
+            if (!changed) throw WindowError("SetParent", error);
         }
         static Exception WindowError(string operation, int error) {
             var cause = new System.ComponentModel.Win32Exception(error);
-            return new InvalidOperationException(operation + " (" + error + "): " + cause.Message);
+            return new System.ComponentModel.Win32Exception(error, operation + " (" + error + "): " + cause.Message);
         }
         public void Fit(int w,int h) {
             if (Alive) SetWindowPos(app.Handle,IntPtr.Zero,0,0,w,h,0x34);

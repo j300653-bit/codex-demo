@@ -1,7 +1,11 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$Unattended)
+$ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -Path (Join-Path $PSScriptRoot 'AgentWindows.cs') -ReferencedAssemblies System.Drawing
+if ($Unattended) {
+    [Windows.Forms.Application]::SetUnhandledExceptionMode([Windows.Forms.UnhandledExceptionMode]::ThrowException)
+}
 [Windows.Forms.Application]::EnableVisualStyles()
 $form = New-Object Windows.Forms.Form
 $form.Text = 'Agent Lab | Windows 窗口工作台'
@@ -71,6 +75,7 @@ Add-Button '添加选中窗口' {
     catch {
         $grid.Controls.Remove($box)
         $box.Dispose()
+        if ($Unattended) { throw }
         [void][Windows.Forms.MessageBox]::Show('此窗口未能嵌入。请确认应用与工作台权限相同，或使用「切换到窗口」。' + [Environment]::NewLine + $_.Exception.GetBaseException().Message)
         Refresh-Picker
         return
@@ -93,7 +98,7 @@ $form.Add_FormClosing({
     param($sender,$eventArgs)
     foreach ($item in @($items.ToArray())) {
         try { Remove-ItemPane $item }
-        catch { $eventArgs.Cancel=$true; [void][Windows.Forms.MessageBox]::Show($_.Exception.Message); break }
+        catch { if ($Unattended) { throw }; $eventArgs.Cancel=$true; [void][Windows.Forms.MessageBox]::Show($_.Exception.Message); break }
     }
 })
 if ($MyInvocation.InvocationName -ne '.') { [void]$form.ShowDialog() }

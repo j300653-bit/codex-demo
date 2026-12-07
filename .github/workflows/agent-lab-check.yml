@@ -49,6 +49,7 @@ jobs:
             if curl --fail --silent http://127.0.0.1:4318/api/status > /dev/null; then break; fi
             sleep 0.2
           done
+          node panel/test/codex-chat.mjs
           node panel/check-local.mjs
           kill "$server_pid"
           wait "$server_pid" || true

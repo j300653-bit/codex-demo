@@ -60,10 +60,10 @@
     const transcript = get('.transcript');
     const messages = [];
     adapter.onchange = () => {
-      const desktopMode = adapter.value === 'desktop';
+      const usesAPI = adapter.value === 'api';
       for (const input of [endpoint, model, key]) {
-        input.disabled = desktopMode;
-        input.closest('label').hidden = desktopMode;
+        input.disabled = !usesAPI;
+        input.closest('label').hidden = !usesAPI;
       }
     };
     name.value = 'Agent ' + nextNumber++;
@@ -91,16 +91,19 @@
       transcript.scrollTop = transcript.scrollHeight;
     }
     async function complete(conversation) {
+      const connection = adapter.value === 'codex' ? { adapter: 'codex' } : {
+        endpoint: endpoint.value.trim(), model: model.value.trim(), key: key.value.trim(),
+      };
       const response = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: endpoint.value.trim(), model: model.value.trim(), key: key.value.trim(), messages: conversation }),
+        body: JSON.stringify({ ...connection, messages: conversation }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || '请求失败');
       return result.reply;
     }
     async function ask(content) {
-      status.textContent = '等待 API 回复…';
+      status.textContent = '等待回复…';
       try {
         const question = { role: 'user', content };
         const system = role.value.trim() ? [{ role: 'system', content: role.value.trim() }] : [];
@@ -144,7 +147,7 @@
 
   async function coordinate(task, targets, output, report) {
     const lead = targets[0];
-    if (lead.adapter.value !== 'api') throw new Error('自动调度需要第一个选中的窗口使用模型 API，以便拆解任务和汇总。');
+    if (lead.adapter.value === 'desktop') throw new Error('请用本机 Codex 或模型 API 作为首位选中的 Agent，负责自动拆解和汇总。');
     output.textContent = lead.name.value + ' 正在拆解任务…';
     const roster = targets.map((a, i) => ({ id: i + 1, name: a.name.value, role: a.role.value }));
     const raw = await lead.complete([

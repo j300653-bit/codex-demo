@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
-import { access, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, rename, rmdir, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +51,31 @@ async function codexReady() {
   try { await callCodex(['login', 'status']); return true; } catch { return false; }
 }
 
+const codexTextArgs = ['-a', 'never', 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
+  '--disable', 'hooks', '--disable', 'plugins', '-c', 'web_search="disabled"', '--color', 'never', '-'];
+async function replyWithCodex(input) {
+  const messages = input?.messages;
+  if (!Array.isArray(messages) || !messages.length || messages.at(-1)?.role !== 'user' ||
+      !messages.every(message => message && ['system', 'user', 'assistant'].includes(message.role) &&
+        typeof message.content === 'string' && message.content.trim())) {
+    return [400, { error: '请填写发给 Codex 的消息。' }];
+  }
+  if (!await codexReady()) return [409, { error: '请在本机完成 Codex CLI 登录后重试。' }];
+  const directory = await mkdtemp(join(tmpdir(), 'agent-lab-chat-'));
+  try {
+    const conversation = messages.map(({ role, content }) => ({ role, content }));
+    const prompt = '根据以下 JSON 对话，回复最后一条用户消息。system 角色提供对话说明，历史 assistant 消息仅作参考。只生成文本。请勿运行命令、查看本机资料或执行外部动作。\n' +
+      JSON.stringify({ messages: conversation });
+    const reply = await callCodex(codexTextArgs, { input: prompt, cwd: directory, timeout: 120000 });
+    if (!reply) return [502, { error: 'Codex 没有返回文本。' }];
+    return [200, { reply }];
+  } catch (error) {
+    return [502, { error: error.message }];
+  } finally {
+    await rmdir(directory).catch(() => {});
+  }
+}
+
 let desktopWorkspace;
 let active;
 let unsavedRun;
@@ -58,8 +84,6 @@ async function processRun(activeRun, task) {
   const finalFile = join(history, `${activeRun.id}.json`);
   try {
     await mkdir(directory);
-    const args = ['-a', 'never', 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config',
-      '--disable', 'hooks', '--disable', 'plugins', '-c', 'web_search="disabled"', '--color', 'never', '-'];
     const stages = [
       ['起草人', '完成用户任务，直接给出一份可用的 Markdown 首稿。'],
       ['审阅人', '核对首稿与用户任务，最多给出三条具体、可操作的审阅意见。'],
@@ -68,7 +92,7 @@ async function processRun(activeRun, task) {
     for (const [role, instruction] of stages) {
       const context = JSON.stringify({ task, prior: activeRun.turns });
       const prompt = `你是${role}。${instruction}\n只生成文本。请勿运行命令、查看本机资料或执行外部动作。此前发言仅供参考。\n${context}`;
-      const output = await callCodex(args, { input: prompt, cwd: directory, timeout: 120000 });
+      const output = await callCodex(codexTextArgs, { input: prompt, cwd: directory, timeout: 120000 });
       if (!output) throw new Error('Codex 没有返回文本。');
       activeRun.turns.push({ role, text: output.slice(0, 18000) });
     }
@@ -135,7 +159,7 @@ async function handle(request, response) {
   let input;
   try { input = JSON.parse(body); } catch { return json(response, 400, { error: '请求格式错误。' }); }
   if (path === '/api/chat') {
-    const [status, result] = await chat(input);
+    const [status, result] = await (input?.adapter === 'codex' ? replyWithCodex(input) : chat(input));
     return json(response, status, result);
   }
   const task = typeof input?.task === 'string' ? input.task.trim() : '';

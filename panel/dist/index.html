@@ -27,7 +27,7 @@
         <section id="agents" class="card agent-workspace">
           <div class="row"><h2>Agent 调度台</h2><div><button class="secondary" id="open-desktop" hidden type="button">管理桌面窗口</button> <button class="secondary" id="add-agent" type="button">添加 Agent</button></div></div>
           <output id="desktop-status" role="status"></output>
-          <p class="help" id="api-help">每个窗口可连接一个兼容 Chat Completions 的 API。密钥和对话只保留到本页关闭或刷新。</p>
+          <p class="help" id="api-help">每个窗口可使用已登录的本机 Codex 或兼容 Chat Completions 的 API。密钥和对话只保留到本页关闭或刷新。</p>
           <form id="dispatch"><label for="assignment">统一任务</label><textarea id="assignment" required placeholder="给勾选的 Agent 布置任务"></textarea>
           <label for="strategy">调度方式</label><select id="strategy"><option value="auto">自动 · 首个选中的 Agent 拆任务、分配并汇总</option><option value="parallel">并行 · 各自回答</option><option value="relay">接力 · 按窗口顺序传递上一份回复</option></select>
           <button class="primary">运行选中的 Agent</button><output role="status"></output></form>
@@ -38,7 +38,7 @@
           <div class="row"><label><input type="checkbox" data-select checked> 参与调度</label><button type="button" class="secondary" data-remove>移除</button></div>
           <h3></h3><details open><summary>连接与角色设置</summary><fieldset>
             <label>Agent 名称<input name="name" maxlength="80" required></label>
-            <label>接入方式<select name="adapter"><option value="api">模型 API</option><option value="desktop">桌面 Agent · 手动传递消息</option></select></label>
+            <label>接入方式<select name="adapter"><option value="api">模型 API</option><option value="codex">本机 Codex · 使用已有登录</option><option value="desktop">桌面 Agent · 手动传递消息</option></select></label>
             <label>API 端点（完整 URL）<input name="endpoint" type="url" value="https://api.openai.com/v1/chat/completions" required></label>
             <label>模型 ID<input name="model" placeholder="填写服务商提供的模型 ID" required></label>
             <label>API Key<input name="key" type="password" autocomplete="off" placeholder="本地免密服务可留空"></label>

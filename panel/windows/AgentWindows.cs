@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -15,6 +14,8 @@ public static class AgentWindows {
     [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
     [DllImport("user32")] static extern IntPtr GetWindow(IntPtr window, uint command);
     [DllImport("user32")] static extern IntPtr GetShellWindow();
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32")] static extern IntPtr GetDesktopWindow();
     [DllImport("user32", SetLastError=true)] static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32", EntryPoint="GetWindowLongW")] static extern int GetStyle(IntPtr window, int index);
     [DllImport("user32", EntryPoint="SetWindowLongW", SetLastError=true)] static extern int SetStyle(IntPtr window, int index, int style);
@@ -67,13 +68,26 @@ public static class AgentWindows {
         }
         void ChangeStyle(int value) {
             SetLastError(0);
-            if (SetStyle(app.Handle,-16,value)==0 && Marshal.GetLastWin32Error()!=0)
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            int previous = SetStyle(app.Handle,-16,value);
+            int error = Marshal.GetLastWin32Error();
+            if (previous == 0 && error != 0)
+                throw WindowError("SetWindowLongW", error);
         }
         void Parent(IntPtr host) {
             SetLastError(0);
-            if (SetParent(app.Handle,host)==IntPtr.Zero && Marshal.GetLastWin32Error()!=0)
-                throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            SetParent(app.Handle,host);
+            int error = Marshal.GetLastWin32Error();
+            // SetParent can return NULL on success for a formerly top-level window.
+            // Check the resulting parent instead of interpreting a leftover last error.
+            IntPtr actual = GetAncestor(app.Handle, 1);
+            bool changed = host == IntPtr.Zero
+                ? actual == IntPtr.Zero || actual == GetDesktopWindow()
+                : actual == host;
+            if (!changed) throw WindowError("SetParent", error);
+        }
+        static Exception WindowError(string operation, int error) {
+            var cause = new System.ComponentModel.Win32Exception(error);
+            return new InvalidOperationException(operation + " (" + error + "): " + cause.Message);
         }
         public void Fit(int w,int h) {
             if (Alive) SetWindowPos(app.Handle,IntPtr.Zero,0,0,w,h,0x34);

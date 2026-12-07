@@ -36,6 +36,9 @@ function Refresh-Picker {
     }
     if ($picker.Items.Count) { $picker.SelectedIndex = 0 }
 }
+$embed = New-Object Windows.Forms.CheckBox
+$embed.Text = '尝试嵌入窗口'
+$embed.AutoSize = $true
 function Arrange {
     $grid.SuspendLayout()
     $grid.ColumnStyles.Clear()
@@ -74,8 +77,11 @@ Add-Button '添加选中窗口' {
     $box.Controls.Add($view)
     $box.Controls.Add($release)
     $grid.Controls.Add($box)
-    $failure = $null
-    try { $dock = [AgentWindows]::TryDock($entry,$view.Handle,[ref]$failure) }
+    $failure = ''
+    $dock = $null
+    try {
+        if ($embed.Checked) { $dock = [AgentWindows]::TryDock($entry,$view.Handle,[ref]$failure) }
+    }
     catch {
         $grid.Controls.Remove($box)
         $box.Dispose()
@@ -110,6 +116,7 @@ Add-Button '添加选中窗口' {
     Refresh-Picker
 }
 Add-Button '切换到窗口' { if ($picker.SelectedItem) { $picker.SelectedItem.Activate() } }
+$bar.Controls.Add($embed)
 $form.Controls.Add($grid)
 $form.Controls.Add($bar)
 $form.Add_Shown({ Refresh-Picker })

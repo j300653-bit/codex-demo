@@ -16,6 +16,9 @@ public static class AgentWindows {
     [DllImport("user32")] static extern IntPtr GetShellWindow();
     [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32")] static extern IntPtr GetDesktopWindow();
+    [DllImport("user32")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
+    [DllImport("user32")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32")] static extern bool AreDpiAwarenessContextsEqual(IntPtr first, IntPtr second);
     [DllImport("user32", SetLastError=true)] static extern IntPtr SetParent(IntPtr child, IntPtr parent);
     [DllImport("user32", EntryPoint="GetWindowLongW")] static extern int GetStyle(IntPtr window, int index);
     [DllImport("user32", EntryPoint="SetWindowLongW", SetLastError=true)] static extern int SetStyle(IntPtr window, int index, int style);
@@ -43,6 +46,13 @@ public static class AgentWindows {
             return true;
         }, IntPtr.Zero);
         return entries.ToArray();
+    }
+    public static IntPtr UseWindowDpi(IntPtr window) {
+        IntPtr context = GetWindowDpiAwarenessContext(window);
+        return context == IntPtr.Zero ? IntPtr.Zero : SetThreadDpiAwarenessContext(context);
+    }
+    public static void RestoreThreadDpi(IntPtr previous) {
+        if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
     }
     public sealed class Dock {
         Entry app;
@@ -83,7 +93,11 @@ public static class AgentWindows {
             bool changed = host == IntPtr.Zero
                 ? actual == IntPtr.Zero || actual == GetDesktopWindow()
                 : actual == host;
-            if (!changed) throw WindowError("SetParent", error);
+            if (!changed) {
+                bool sameDpi = host == IntPtr.Zero || AreDpiAwarenessContextsEqual(
+                    GetWindowDpiAwarenessContext(app.Handle), GetWindowDpiAwarenessContext(host));
+                throw WindowError("SetParent (matching DPI: " + sameDpi + ")", error);
+            }
         }
         static Exception WindowError(string operation, int error) {
             var cause = new System.ComponentModel.Win32Exception(error);

@@ -70,8 +70,14 @@ Add-Button '添加选中窗口' {
     $release.Dock = 'Bottom'
     $box.Controls.Add($view)
     $box.Controls.Add($release)
-    $grid.Controls.Add($box)
-    try { $dock = [AgentWindows+Dock]::new($entry,$view.Handle) }
+    try {
+        $previousDpi = [AgentWindows]::UseWindowDpi($entry.Handle)
+        try {
+            $grid.Controls.Add($box)
+            $hostHandle = $view.Handle
+        } finally { [AgentWindows]::RestoreThreadDpi($previousDpi) }
+        $dock = [AgentWindows+Dock]::new($entry,$hostHandle)
+    }
     catch {
         $grid.Controls.Remove($box)
         $box.Dispose()
